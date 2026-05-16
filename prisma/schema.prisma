@@ -1,0 +1,176 @@
+generator client {
+  provider     = "prisma-client-js"
+  output       = "../generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  TA
+  INSTRUCTOR
+}
+
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(STUDENT)
+  createdAt DateTime @default(now())
+
+  projectRepos ProjectRepo[]
+  submissions  Submission[]
+  gradesGiven  Grade[]       @relation("GradedBy")
+
+  @@index([email])
+  @@index([role])
+}
+
+
+model Project {
+  id          String   @id @default(uuid())
+  name        String
+  description String
+  order       Int
+  startDate   DateTime
+  endDate     DateTime
+
+  assignments  Assignment[]
+  resources    Resource[]
+  projectRepos ProjectRepo[]
+}
+
+
+
+model ProjectRepo {
+  id        String   @id @default(uuid())
+  studentId String
+  projectId String
+  repoUrl   String
+  updatedAt DateTime @updatedAt
+
+  student User    @relation(fields: [studentId], references: [id])
+  project Project @relation(fields: [projectId], references: [id])
+
+  @@unique([studentId, projectId])
+  @@index([studentId])
+  @@index([projectId])
+}
+
+
+
+model Assignment {
+  id          String   @id @default(uuid())
+  projectId   String
+  title       String
+  description String
+  weekNumber  Int
+  deadline    DateTime
+  latePenalty Float    @default(0.1)
+  isGraded    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  project      Project       @relation(fields: [projectId], references: [id])
+  deliverables Deliverable[]
+  submissions  Submission[]
+
+  @@index([projectId])
+  @@index([weekNumber])
+  @@index([deadline])
+}
+
+
+model Deliverable {
+  id           String  @id @default(uuid())
+  assignmentId String
+  title        String
+  description  String?
+  maxScore     Int
+  order        Int
+
+  assignment        Assignment         @relation(fields: [assignmentId], references: [id])
+  deliverableGrades DeliverableGrade[]
+
+  @@index([assignmentId])
+}
+
+
+model Submission {
+  id           String   @id @default(uuid())
+  assignmentId String
+  studentId    String
+  textUpdate   String
+  submittedAt  DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  isLate       Boolean  @default(false)
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id])
+  student    User       @relation(fields: [studentId], references: [id])
+  grade      Grade?
+
+  @@unique([assignmentId, studentId])
+  @@index([studentId])
+  @@index([assignmentId])
+  @@index([isLate])
+}
+
+
+model Grade {
+  id           String   @id @default(uuid())
+  submissionId String   @unique
+  taId         String
+  totalScore   Float
+  comment      String
+  gradedAt     DateTime @default(now())
+
+  submission        Submission         @relation(fields: [submissionId], references: [id])
+  gradedBy          User               @relation("GradedBy", fields: [taId], references: [id])
+  deliverableGrades DeliverableGrade[]
+
+  @@index([taId])
+  @@index([submissionId])
+}
+
+model DeliverableGrade {
+  id            String @id @default(uuid())
+  gradeId       String
+  deliverableId String
+  score         Float
+
+  grade       Grade       @relation(fields: [gradeId], references: [id])
+  deliverable Deliverable @relation(fields: [deliverableId], references: [id])
+
+  @@unique([gradeId, deliverableId])
+  @@index([gradeId])
+  @@index([deliverableId])
+}
+
+
+model Resource {
+  id         String   @id @default(uuid())
+  projectId  String
+  title      String
+  content    String
+  weekNumber Int?
+  createdAt  DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id])
+
+  @@index([projectId])
+  @@index([weekNumber])
+}
+
+model Announcement {
+  id          String   @id @default(uuid())
+  title       String
+  body        String
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+}
